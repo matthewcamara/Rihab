@@ -6,11 +6,6 @@ type VercelRequest = IncomingMessage & {
   headers: Record<string, string | string[] | undefined>;
 };
 
-type VercelResponse = ServerResponse & {
-  status: (code: number) => VercelResponse;
-  json: (body: unknown) => void;
-};
-
 const ALLOWED_ROLES = new Set([
   "patient",
   "physical_therapist",
@@ -20,6 +15,34 @@ const ALLOWED_ROLES = new Set([
 ]);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function sendJson(res: ServerResponse, statusCode: number, body: unknown) {
+  res.statusCode = statusCode;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(body));
+}
+
+function getSupabaseConfig() {
+  const url = (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+
+  const key = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    ""
+  ).trim();
+
+  return { url, key };
+}
 
 function parseBody(body: unknown): Record<string, unknown> {
   if (!body) return {};
@@ -37,25 +60,38 @@ function parseBody(body: unknown): Record<string, unknown> {
 async function readRawBody(req: VercelRequest): Promise<Record<string, unknown>> {
   if (req.body !== undefined) return parseBody(req.body);
   const chunks: Buffer[] = [];
+  let total = 0;
   for await (const chunk of req) {
-    chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
-    if (chunks.reduce((n, c) => n + c.length, 0) > 16_384) break;
+    const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+    chunks.push(buf);
+    total += buf.length;
+    if (total > 16_384) break;
   }
   return parseBody(Buffer.concat(chunks).toString("utf8"));
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+export default async function handler(req: VercelRequest, res: ServerResponse) {
+  const { url: supabaseUrl, key: supabaseKey } = getSupabaseConfig();
 
   if (req.method === "GET") {
-    res.status(200).json({ configured: Boolean(supabaseUrl && serviceKey) });
+    sendJson(res, 200, {
+      configured: Boolean(supabaseUrl && supabaseKey),
+      hasUrl: Boolean(supabaseUrl),
+      hasKey: Boolean(supabaseKey),
+    });
+    return;
+  }
+
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    res.setHeader("Allow", "GET, POST, OPTIONS");
+    res.end();
     return;
   }
 
   if (req.method !== "POST") {
-    res.setHeader("Allow", "GET, POST");
-    res.status(405).json({ error: "Method not allowed." });
+    res.setHeader("Allow", "GET, POST, OPTIONS");
+    sendJson(res, 405, { error: "Method not allowed." });
     return;
   }
 
@@ -64,16 +100,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Honeypot trap: bots that fill the hidden website field get a silent success.
   const honeypot = typeof body.website === "string" ? body.website.trim() : "";
   if (honeypot) {
-    res.status(200).json({
+    sendJson(res, 200, {
       status: "joined",
-      message: "Thanks for joining the RiHab waitlist!",
+      message: "You're on the RiHab waitlist.",
     });
     return;
   }
 
   const rawEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!rawEmail || rawEmail.length > 200 || !EMAIL_RE.test(rawEmail)) {
-    res.status(400).json({ error: "Please enter a valid email address." });
+    sendJson(res, 400, { error: "Please enter a valid email address." });
     return;
   }
 
@@ -82,11 +118,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const role = ALLOWED_ROLES.has(rawRole) ? rawRole : "other";
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
 
-  if (!supabaseUrl || !serviceKey) {
-    res.status(503).json({
+  if (!supabaseUrl || !supabaseKey) {
+    sendJson(res, 503, {
       code: "NOT_CONFIGURED",
-      error:
-        "Waitlist storage isn't connected yet. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel project settings and run supabase/waitlist.sql.",
+      error: "Waitlist signup is temporarily unavailable. Please try again soon.",
     });
     return;
   }
@@ -95,8 +130,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const insertRes = await fetch(`${supabaseUrl}/rest/v1/waitlist_signups`, {
       method: "POST",
       headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
         "Content-Type": "application/json",
         Prefer: "return=representation",
       },
@@ -110,37 +145,69 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
 
     if (insertRes.status === 409) {
-      res.status(409).json({
+      sendJson(res, 409, {
         status: "already_joined",
-        message: "You're already on the RiHab waitlist — we'll reach out as early access opens.",
+        message: "You're already on the RiHab waitlist.",
       });
       return;
     }
 
     if (!insertRes.ok) {
       const errText = await insertRes.text();
-      if (errText.includes("23505") || errText.toLowerCase().includes("duplicate")) {
-        res.status(409).json({
+      const lower = errText.toLowerCase();
+
+      if (errText.includes("23505") || lower.includes("duplicate key")) {
+        sendJson(res, 409, {
           status: "already_joined",
-          message: "You're already on the RiHab waitlist — we'll reach out as early access opens.",
+          message: "You're already on the RiHab waitlist.",
         });
         return;
       }
+
+      if (
+        errText.includes("PGRST205") ||
+        errText.includes("42P01") ||
+        lower.includes("could not find the table") ||
+        lower.includes("does not exist")
+      ) {
+        console.error("RiHab waitlist table missing:", insertRes.status, errText);
+        sendJson(res, 503, {
+          code: "TABLE_MISSING",
+          error:
+            "The waitlist table has not been set up in Supabase yet. Run supabase/waitlist.sql in your SQL Editor and try again.",
+        });
+        return;
+      }
+
+      if (insertRes.status === 401 || insertRes.status === 403) {
+        console.error("RiHab waitlist auth error:", insertRes.status, errText);
+        sendJson(res, 502, {
+          code: "AUTH_ERROR",
+          error:
+            "Database rejected the signup request. Verify your Supabase service role key in Vercel environment variables.",
+        });
+        return;
+      }
+
       console.error("RiHab waitlist Supabase error:", insertRes.status, errText);
-      res.status(502).json({ error: "Couldn't save your waitlist signup right now. Please try again." });
+      sendJson(res, 502, {
+        error: "Couldn't save your spot right now. Please try again in a moment.",
+      });
       return;
     }
 
     const rows = (await insertRes.json().catch(() => [])) as Array<{ id?: number }>;
     const position = typeof rows[0]?.id === "number" ? rows[0].id : null;
 
-    res.status(201).json({
+    sendJson(res, 201, {
       status: "joined",
       position,
-      message: "You're on the list! We'll email you when RiHab early-access kits and pilots open.",
+      message: "You're on the list! We'll reach out when early access opens.",
     });
   } catch (err) {
     console.error("RiHab waitlist request failed:", err);
-    res.status(500).json({ error: "Unexpected error saving your spot. Please try again." });
+    sendJson(res, 500, {
+      error: "Unexpected error saving your spot. Please try again.",
+    });
   }
 }

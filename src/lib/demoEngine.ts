@@ -371,10 +371,10 @@ class DemoController {
     this.activeWorkoutId = this.workouts[0]?.id ?? 114;
     const now = Date.now();
     this.logs = [
-      { level: "info", text: "RiHab brace booting (simulated Arduino Uno · demo mode)", at: new Date(now - 90000).toISOString() },
-      { level: "info", text: "Accelerometer: MMA7660 active (±1.5g, 30 Hz stream)", at: new Date(now - 84000).toISOString() },
-      { level: "info", text: "Calibrated straight-leg baseline at 0°", at: new Date(now - 72000).toISOString() },
-      { level: "info", text: "Tracking injured knee — bend past 15° and return below 10° to log a rep", at: new Date(now - 45000).toISOString() },
+      { level: "info", text: "RiHab brace connected (interactive demo)", at: new Date(now - 90000).toISOString() },
+      { level: "info", text: "Motion tracking active (30 readings/s)", at: new Date(now - 84000).toISOString() },
+      { level: "info", text: "Calibrated straight-leg position at 0°", at: new Date(now - 72000).toISOString() },
+      { level: "info", text: "Tracking injured knee — bend and straighten to log a rep", at: new Date(now - 45000).toISOString() },
     ];
     // Pre-fill 6 seconds of realistic live waveform so the trace is immediately rich on first paint
     for (let i = 180; i >= 1; i--) {

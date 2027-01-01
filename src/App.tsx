@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   FLAG_ANGLE_CAL, FLAG_BATT_LOW, SERVER, api, type Knee, type Measurement, type Rihab, type SampleTrace, type Workout, useRihab,
 } from "./lib/rihab";
+import Brace3DViewer from "./components/Brace3DViewer";
+import WaitlistCard from "./components/WaitlistCard";
 
 type IconName =
   | "activity"
@@ -14,6 +16,7 @@ type IconName =
   | "flame"
   | "heart"
   | "joint"
+  | "mail"
   | "moon"
   | "play"
   | "settings"
@@ -57,6 +60,12 @@ const iconPaths: Record<IconName, ReactNode> = {
     <>
       <path d="M7 3v5.5a3.5 3.5 0 0 0 3.5 3.5H14a3 3 0 0 1 3 3v6" />
       <circle cx="12" cy="12" r="2.5" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
     </>
   ),
   moon: <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.5 6.5 0 0 0 21 12.8Z" />,
@@ -198,7 +207,7 @@ function linkStatus(rihab: Rihab) {
 
 // ---------------------------------------------------------------- layout
 
-type ViewId = "overview" | "activity" | "coach" | "professionals" | "streak" | "devices" | "settings";
+type ViewId = "overview" | "activity" | "coach" | "professionals" | "streak" | "devices" | "waitlist" | "settings";
 
 const navItems: { id: ViewId; label: string; icon: IconName }[] = [
   { id: "overview", label: "Overview", icon: "dashboard" },
@@ -207,6 +216,7 @@ const navItems: { id: ViewId; label: string; icon: IconName }[] = [
   { id: "professionals", label: "Professionals Near You", icon: "user" },
   { id: "streak", label: "Streak", icon: "flame" },
   { id: "devices", label: "Devices", icon: "device" },
+  { id: "waitlist", label: "Waitlist", icon: "mail" },
 ];
 
 const VIEW_TITLES: Record<ViewId, string> = {
@@ -216,6 +226,7 @@ const VIEW_TITLES: Record<ViewId, string> = {
   professionals: "Professionals near you",
   streak: "Streak",
   devices: "Devices",
+  waitlist: "Waitlist",
   settings: "Settings",
 };
 
@@ -1255,6 +1266,11 @@ function OverviewView({ rihab }: { rihab: Rihab }) {
         <MetricCard item={flexibilityMetric(rihab)} />
       </section>
 
+      <section className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]" aria-label="3D knee brace and waitlist">
+        <Brace3DViewer angle={rihab.angle} tracking={rihab.state?.tracking} heightClass="h-72 sm:h-80" />
+        <WaitlistCard compact />
+      </section>
+
       <section className="mt-5" aria-label="Post-workout check-in">
         <WorkoutCheckIn rihab={rihab} />
       </section>
@@ -1902,6 +1918,54 @@ function SettingsView({ rihab }: { rihab: Rihab }) {
   );
 }
 
+function WaitlistView({ rihab }: { rihab: Rihab }) {
+  const steps = [
+    {
+      num: "01",
+      title: "Put on the sleeve",
+      body: "Slip the lightweight brace over your knee and straighten your leg once so it learns your starting point.",
+      tone: "bg-brand-soft text-brand",
+    },
+    {
+      num: "02",
+      title: "Move through your reps",
+      body: "Do your everyday stretches or exercises. RiHab counts each rep and follows your bend, pace, and steadiness.",
+      tone: "bg-orange-soft text-orange",
+    },
+    {
+      num: "03",
+      title: "See your progress",
+      body: "Watch simple recovery scores build over time, keep your streak going, and share clear updates with your physical therapist.",
+      tone: "bg-violet-soft text-violet",
+    },
+  ];
+
+  return (
+    <>
+      <PageIntro title="Waitlist">Reserve early access to RiHab and try the interactive knee brace below.</PageIntro>
+      <section className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(20rem,0.85fr)]" aria-label="Waitlist signup and 3D brace">
+        <WaitlistCard />
+        <Brace3DViewer angle={rihab.angle} tracking={rihab.state?.tracking} heightClass="h-80 sm:h-96" />
+      </section>
+      <section className="mt-5" aria-label="How RiHab works">
+        <Card title="How it works" subtitle="Simple guided recovery from day one">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {steps.map((step) => (
+              <div key={step.num} className="rounded-xl bg-canvas p-5">
+                <span className={`inline-flex rounded-lg px-2.5 py-1 font-mono text-xs font-bold ${step.tone}`}>
+                  {step.num}
+                </span>
+                <Text as="h2" className="mt-3 font-display text-base font-bold text-ink">{step.title}</Text>
+                <Text as="p" className="mt-1.5 text-sm leading-6 text-muted">{step.body}</Text>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </section>
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- page
 
 export default function App() {
@@ -1977,6 +2041,7 @@ export default function App() {
           {view === "professionals" && <ProfessionalsView rihab={rihab} />}
           {view === "streak" && <StreakView rihab={rihab} />}
           {view === "devices" && <DevicesView rihab={rihab} />}
+          {view === "waitlist" && <WaitlistView rihab={rihab} />}
           {view === "settings" && <SettingsView rihab={rihab} />}
         </div>
       </div>
