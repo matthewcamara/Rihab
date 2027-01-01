@@ -199,9 +199,21 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
       }
 
       if (insertRes.status === 401 || insertRes.status === 403) {
+        let upstreamMessage = "";
+        let upstreamCode = "";
+        try {
+          const parsedErr = JSON.parse(errText) as { message?: string; code?: string; hint?: string };
+          upstreamMessage = parsedErr.message || "";
+          upstreamCode = parsedErr.code || "";
+        } catch {
+          upstreamMessage = errText.slice(0, 160);
+        }
         console.error("RiHab waitlist auth error:", insertRes.status, errText);
         sendJson(res, 502, {
           code: "AUTH_ERROR",
+          upstreamStatus: insertRes.status,
+          upstreamCode: upstreamCode || undefined,
+          upstreamMessage: upstreamMessage || undefined,
           error:
             "Database rejected the signup request. Verify your Supabase service role key in Vercel environment variables.",
         });
