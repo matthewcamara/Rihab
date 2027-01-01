@@ -2044,6 +2044,18 @@ export default function App() {
           {view === "waitlist" && <WaitlistView rihab={rihab} />}
           {view === "settings" && <SettingsView rihab={rihab} />}
         </div>
+
+        <footer className="mx-auto max-w-screen-2xl border-t border-line px-5 py-6 text-xs text-muted sm:px-8 lg:px-10">
+          <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
+            <span className="font-semibold text-ink">Magnova Opus Inc</span>
+            <a
+              href="mailto:magnovaopus@gmail.com"
+              className="font-medium text-brand transition hover:underline"
+            >
+              magnovaopus@gmail.com
+            </a>
+          </div>
+        </footer>
       </div>
     </main>
   );

@@ -23,23 +23,29 @@ function sendJson(res: ServerResponse, statusCode: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
-function getSupabaseConfig() {
-  const url = (
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL ||
-    ""
-  )
-    .trim()
-    .replace(/\/+$/, "");
+function stripQuotes(val: string): string {
+  const t = val.trim();
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+    return t.slice(1, -1).trim();
+  }
+  return t;
+}
 
-  const key = (
+function getSupabaseConfig() {
+  const url = stripQuotes(
+    process.env.SUPABASE_URL ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      process.env.VITE_SUPABASE_URL ||
+      "",
+  ).replace(/\/+$/, "");
+
+  const key = stripQuotes(
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    ""
-  ).trim();
+      process.env.SUPABASE_SECRET_KEY ||
+      process.env.SUPABASE_ANON_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      "",
+  );
 
   return { url, key };
 }
@@ -78,6 +84,13 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
       configured: Boolean(supabaseUrl && supabaseKey),
       hasUrl: Boolean(supabaseUrl),
       hasKey: Boolean(supabaseKey),
+      keyFormat: !supabaseKey
+        ? "none"
+        : supabaseKey.startsWith("eyJ")
+          ? "jwt"
+          : supabaseKey.startsWith("sb_secret_")
+            ? "sb_secret"
+            : "other",
     });
     return;
   }
@@ -127,14 +140,20 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   }
 
   try {
+    const supabaseHeaders: Record<string, string> = {
+      apikey: supabaseKey,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    };
+    // Only send Authorization: Bearer for JWT-formatted keys; new sb_secret_ keys
+    // are rejected by PostgREST if passed in Authorization: Bearer.
+    if (supabaseKey.startsWith("eyJ")) {
+      supabaseHeaders.Authorization = `Bearer ${supabaseKey}`;
+    }
+
     const insertRes = await fetch(`${supabaseUrl}/rest/v1/waitlist_signups`, {
       method: "POST",
-      headers: {
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-        "Content-Type": "application/json",
-        Prefer: "return=representation",
-      },
+      headers: supabaseHeaders,
       body: JSON.stringify({
         email: rawEmail,
         name: name || null,
