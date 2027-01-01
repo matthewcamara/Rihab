@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  FLAG_ANGLE_CAL, FLAG_BATT_LOW, SERVER, api, type Knee, type Measurement, type Rihab, type SampleTrace, type Workout, useRihab,
+  FLAG_ANGLE_CAL, FLAG_BATT_LOW, api, type Knee, type Measurement, type Rihab, type SampleTrace, type Workout, useRihab,
 } from "./lib/rihab";
 import Brace3DViewer from "./components/Brace3DViewer";
 import WaitlistCard from "./components/WaitlistCard";
@@ -1895,13 +1895,8 @@ function SettingsView({ rihab }: { rihab: Rihab }) {
 
   return (
     <>
-      <PageIntro title="Settings">Connection and account details for this dashboard.</PageIntro>
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-2" aria-label="Settings">
-        <Card title="Server" subtitle="Change it with VITE_RIHAB_SERVER in app/.env.local">
-          <DetailRow label="Address">{SERVER}</DetailRow>
-          <DetailRow label="Status">{rihab.connected ? "Connected" : "Offline"}</DetailRow>
-          <DetailRow label="Brace">{linkStatus(rihab).label}</DetailRow>
-        </Card>
+      <PageIntro title="Settings">Account details for this dashboard.</PageIntro>
+      <section className="grid grid-cols-1 gap-5" aria-label="Settings">
         <Card title="Patients" subtitle="Start a new workout from the live session to switch patient">
           {patients?.length ? (
             patients.map((p) => (
