@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RiHab — Smart Physical Therapy Wearable &amp; Recovery Dashboard</title>
+    <meta
+      name="description"
+      content="RiHab is an Arduino-powered knee brace wearable that gamifies physical therapy by tracking joint motion, speed, and stability for patients and providers."
+    />
+    <meta property="og:title" content="RiHab — Smart Physical Therapy Wearable" />
+    <meta
+      property="og:description"
+      content="Track joint motion, rep speed, and stability with data-driven recovery scores. Try the live interactive demo and join the waitlist."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/rihab-brace.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="RiHab — Smart Physical Therapy Wearable" />
+    <meta
+      name="twitter:description"
+      content="Arduino-powered physical therapy wearable with data-driven recovery scores. Explore the live demo and join the waitlist."
+    />
+    <meta name="twitter:image" content="/rihab-brace.jpg" />
+    <meta name="theme-color" content="#2b7767" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      try {
+        var saved = localStorage.getItem("rihab-theme");
+        var dark = saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
