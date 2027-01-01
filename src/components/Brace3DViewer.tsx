@@ -1307,7 +1307,7 @@ export default function Brace3DViewer({
 
       {/* Stage */}
       <div
-        className={`relative w-full overflow-hidden rounded-xl border border-line/70 bg-canvas ${heightClass}`}
+        className={`relative w-full select-none overflow-hidden rounded-xl border border-line/70 bg-canvas ${heightClass}`}
       >
         <div
           aria-hidden="true"

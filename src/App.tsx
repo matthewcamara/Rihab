@@ -311,7 +311,7 @@ function Sidebar({ rihab, active, onNavigate }: { rihab: Rihab; active: ViewId; 
   const batteryLow = ((rihab.latest?.flags ?? 0) & FLAG_BATT_LOW) !== 0;
 
   return (
-    <aside className="hidden w-64 shrink-0 border-r border-line bg-surface px-5 py-7 lg:flex lg:flex-col">
+    <aside className="hidden w-64 shrink-0 border-r border-line bg-surface px-5 py-7 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
       <div className="mb-10 flex items-center gap-3 px-2">
         <div className="flex size-10 items-center justify-center rounded-xl bg-night text-white shadow-brand">
           <RiHabMark />
