@@ -151,7 +151,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
       supabaseHeaders.Authorization = `Bearer ${supabaseKey}`;
     }
 
-    const insertRes = await fetch(`${supabaseUrl}/rest/v1/waitlist_signups`, {
+    let insertRes = await fetch(`${supabaseUrl}/rest/v1/waitlist_signups`, {
       method: "POST",
       headers: supabaseHeaders,
       body: JSON.stringify({
@@ -162,6 +162,24 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
         source: "vercel_web",
       }),
     });
+
+    // If return=representation is blocked by insert-only RLS, retry with return=minimal.
+    if (insertRes.status === 403 || insertRes.status === 401) {
+      const retryRes = await fetch(`${supabaseUrl}/rest/v1/waitlist_signups`, {
+        method: "POST",
+        headers: { ...supabaseHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify({
+          email: rawEmail,
+          name: name || null,
+          role,
+          note: note || null,
+          source: "vercel_web",
+        }),
+      });
+      if (retryRes.ok || retryRes.status === 409) {
+        insertRes = retryRes;
+      }
+    }
 
     if (insertRes.status === 409) {
       sendJson(res, 409, {
@@ -209,13 +227,15 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
           upstreamMessage = errText.slice(0, 160);
         }
         console.error("RiHab waitlist auth error:", insertRes.status, errText);
+        const isPermDenied = upstreamCode === "42501" || upstreamMessage.toLowerCase().includes("permission denied");
         sendJson(res, 502, {
           code: "AUTH_ERROR",
           upstreamStatus: insertRes.status,
           upstreamCode: upstreamCode || undefined,
           upstreamMessage: upstreamMessage || undefined,
-          error:
-            "Database rejected the signup request. Verify your Supabase service role key in Vercel environment variables.",
+          error: isPermDenied
+            ? "Database permission denied for waitlist_signups. Re-run supabase/waitlist.sql in your Supabase SQL Editor to grant table access."
+            : "Database rejected the signup request. Verify your Supabase service role key in Vercel environment variables.",
         });
         return;
       }
